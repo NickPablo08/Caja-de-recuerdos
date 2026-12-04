@@ -341,8 +341,6 @@
   .star-item .line{ display:flex; align-items:center; gap:10px; }
   .star-item .txt{ flex:1; min-width:0; font-size:0.95rem; line-height:1.45; overflow-wrap:anywhere; }
   .star-item .dt{ font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--ink-soft); display:block; margin-top:4px; }
-  .star-item .amt{ font-family:'Space Mono',monospace; font-size:0.85rem; font-weight:700; white-space:nowrap; color:var(--sage); }
-  .star-item .amt.neg{ color:#8a3f48; }
   .add-toggle svg{ width:14px; height:14px; flex:0 0 auto; }
   .btn svg{ width:13px; height:13px; vertical-align:-2px; }
   .btn:disabled{ opacity:0.45; cursor:default; transform:none; box-shadow:none; }
@@ -799,12 +797,7 @@ function enterApp(){
   updateBrand();
   if(!state.listenersStarted){ state.listenersStarted = true; startListeners(); }
   renderTabs();
-  const directo = new URLSearchParams(location.search).has('estrellas');
-  switchTab(directo ? 'estrellas' : 'inicio');
-  if(directo){
-    const t = document.querySelector('.tab[data-tab="estrellas"]');
-    if(t) t.scrollIntoView({block:'nearest', inline:'nearest'});
-  }
+  switchTab('inicio');
   maybeShowBirthday();
 }
 function updateBrand(){
@@ -1393,21 +1386,6 @@ function renderEstrellas(){
       '<div class="form-actions"><button class="btn btn-small" id="saveReward">Guardar</button><button class="btn btn-ghost btn-small" id="cancelReward">Cancelar</button></div>'+
     '</div>';
 
-  html += '<h3 class="sub-title">Historial</h3>';
-  if(state.stars.length){
-    html += '<div class="list-stars">'+state.stars.slice(0,30).map(function(s){
-      const d = Number(s.delta)||0;
-      let what;
-      if(s.type==='redeem') what = esc(authorName(s.to))+' canjeó: '+esc(s.rewardName)+(s.done?' (cumplido)':'');
-      else what = esc(authorName(s.from))+(d>0?' le dio a ':' le quitó a ')+esc(authorName(s.to))+(s.reason?': '+esc(s.reason):'');
-      return '<div class="star-item"><div class="line"><div class="txt">'+what+'<span class="dt">'+formatTs(s.createdAt)+'</span></div>'+
-        '<span class="amt'+(d<0?' neg':'')+'">'+(d>0?'+':'')+d+' ★</span></div></div>';
-    }).join('')+'</div>';
-  } else {
-    html += '<div class="empty-state">Todavía no hubo movimientos.</div>';
-  }
-  html += '<div class="stats-row"><button class="btn btn-ghost btn-small" id="stCopy">'+ICON.link+' copiar link directo</button></div>';
-
   el.innerHTML = html;
   Object.keys(keep).forEach(function(k){ const i = document.getElementById(k); if(i) i.value = keep[k]; });
   if(rewardFormOpen) document.getElementById('formReward').hidden = false;
@@ -1440,11 +1418,6 @@ function bindEstrellas(){
       const ok = await fAdd('rewards', uid(), { name:EXAMPLE_REWARDS[i].name, price:EXAMPLE_REWARDS[i].price, createdAt:base+i });
       if(!ok){ showStarError(SAVE_FAIL); return; }
     }
-  });
-  on('stCopy', async function(){
-    const link = location.origin+location.pathname+'?estrellas=1';
-    try{ await navigator.clipboard.writeText(link); this.textContent = 'link copiado'; }
-    catch(e){ window.prompt('Copiá este link:', link); }
   });
   each('data-redeem', redeemReward);
   each('data-done', async function(id){
