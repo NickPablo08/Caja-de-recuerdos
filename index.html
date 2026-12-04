@@ -347,7 +347,7 @@
   .log{ margin-top:26px; border-top:1px dashed var(--line); padding-top:14px; }
   .log summary{ cursor:pointer; font-family:'Space Mono',monospace; font-size:0.72rem; letter-spacing:0.05em; text-transform:uppercase; color:var(--ink-soft); }
   .log-list{ max-height:260px; overflow-y:auto; margin-top:10px; }
-  .log-row{ display:flex; gap:10px; align-items:baseline; padding:7px 0; border-bottom:1px solid var(--line); font-size:0.84rem; }
+  .log-row{ display:flex; gap:10px; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); font-size:0.84rem; }
   .log-row b{ flex:0 0 46px; color:var(--sage); }
   .log-row b.neg{ color:#8a3f48; }
   .log-row span{ flex:1; min-width:0; overflow-wrap:anywhere; }
@@ -1414,7 +1414,8 @@ function renderEstrellas(){
         const f = new Date(s.createdAt);
         return '<div class="log-row"><b class="'+(s.delta<0?'neg':'')+'">'+moveAmount(s)+'</b>'+
           '<span>'+esc(authorName(s.to))+' · '+moveText(s)+'</span>'+
-          '<small>'+f.getDate()+'/'+(f.getMonth()+1)+'</small></div>';
+          '<small>'+f.getDate()+'/'+(f.getMonth()+1)+'</small>'+
+          '<button class="icon-btn" data-sdel="'+s.id+'" title="Eliminar" aria-label="Eliminar">'+ICON.x+'</button></div>';
       }).join('')+'</div></details>';
   }
 
@@ -1457,6 +1458,10 @@ function bindEstrellas(){
   });
   each('data-cancel', async function(id){
     if(!window.confirm('¿Cancelar el canje? Las estrellas vuelven.')) return;
+    if(!await fDelete('stars', id)) showStarError(SAVE_FAIL);
+  });
+  each('data-sdel', async function(id){
+    if(!window.confirm('¿Eliminar este registro? El marcador se vuelve a calcular sin él.')) return;
     if(!await fDelete('stars', id)) showStarError(SAVE_FAIL);
   });
   each('data-redit', function(id){
