@@ -343,6 +343,15 @@
   .star-item .dt{ font-family:'Space Mono',monospace; font-size:0.62rem; color:var(--ink-soft); display:block; margin-top:4px; }
   .add-toggle svg{ width:14px; height:14px; flex:0 0 auto; }
   .btn svg{ width:13px; height:13px; vertical-align:-2px; }
+  .last-move{ text-align:center; font-size:0.86rem; color:var(--ink-soft); margin:-4px 0 18px; overflow-wrap:anywhere; }
+  .log{ margin-top:26px; border-top:1px dashed var(--line); padding-top:14px; }
+  .log summary{ cursor:pointer; font-family:'Space Mono',monospace; font-size:0.72rem; letter-spacing:0.05em; text-transform:uppercase; color:var(--ink-soft); }
+  .log-list{ max-height:260px; overflow-y:auto; margin-top:10px; }
+  .log-row{ display:flex; gap:10px; align-items:baseline; padding:7px 0; border-bottom:1px solid var(--line); font-size:0.84rem; }
+  .log-row b{ flex:0 0 46px; color:var(--sage); }
+  .log-row b.neg{ color:#8a3f48; }
+  .log-row span{ flex:1; min-width:0; overflow-wrap:anywhere; }
+  .log-row small{ color:var(--ink-soft); white-space:nowrap; }
   .btn:disabled{ opacity:0.45; cursor:default; transform:none; box-shadow:none; }
 
   @media (min-width:640px){
@@ -1304,6 +1313,13 @@ function showStarError(msg){
 }
 const SAVE_FAIL = 'No se pudo guardar. Revisá la conexión y las reglas de Firebase.';
 
+/* texto corto de un movimiento */
+function moveText(s){
+  if(s.type==='redeem') return 'canje: '+esc(s.rewardName);
+  return s.reason ? esc(s.reason) : (s.delta>0 ? 'sin motivo, porque sí' : 'sin motivo');
+}
+function moveAmount(s){ const d = Number(s.delta)||0; return (d>0?'+':'')+d+' ★'; }
+
 function renderEstrellas(){
   const el = document.getElementById('tabContent');
   const header =
@@ -1323,6 +1339,7 @@ function renderEstrellas(){
   const keep = {};
   Array.prototype.forEach.call(el.querySelectorAll('input[id]'), function(i){ keep[i.id] = i.value; });
   const rewardFormOpen = !!(document.getElementById('formReward') && !document.getElementById('formReward').hidden);
+  const logOpen = !!(document.getElementById('starLog') && document.getElementById('starLog').open);
   const focused = (document.activeElement && el.contains(document.activeElement)) ? document.activeElement.id : null;
 
   const me = auth.currentUser.uid;
@@ -1335,6 +1352,11 @@ function renderEstrellas(){
       '<div class="eyebrow">'+esc(authorName(pid))+(pid===me?' (vos)':'')+'</div>'+
       '<div class="num">'+starBalance(pid)+' <span>★</span></div></div>';
   }).join('')+'</div>';
+
+  const last = state.stars[0];
+  if(last){
+    html += '<p class="last-move">Último: '+esc(authorName(last.to))+' '+moveAmount(last)+' · '+moveText(last)+'</p>';
+  }
 
   if(other){
     html += '<div class="star-box">'+
@@ -1385,6 +1407,16 @@ function renderEstrellas(){
       '</div>'+
       '<div class="form-actions"><button class="btn btn-small" id="saveReward">Guardar</button><button class="btn btn-ghost btn-small" id="cancelReward">Cancelar</button></div>'+
     '</div>';
+
+  if(state.stars.length){
+    html += '<details class="log" id="starLog"'+(logOpen?' open':'')+'><summary>Ver registro ('+state.stars.length+')</summary><div class="log-list">'+
+      state.stars.map(function(s){
+        const f = new Date(s.createdAt);
+        return '<div class="log-row"><b class="'+(s.delta<0?'neg':'')+'">'+moveAmount(s)+'</b>'+
+          '<span>'+esc(authorName(s.to))+' · '+moveText(s)+'</span>'+
+          '<small>'+f.getDate()+'/'+(f.getMonth()+1)+'</small></div>';
+      }).join('')+'</div></details>';
+  }
 
   el.innerHTML = html;
   Object.keys(keep).forEach(function(k){ const i = document.getElementById(k); if(i) i.value = keep[k]; });
