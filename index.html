@@ -1294,7 +1294,8 @@ const EXAMPLE_REWARDS = [
 let editingReward = null;
 
 function starBalance(pid){
-  return state.stars.reduce(function(t,s){ return s.to===pid ? t + (Number(s.delta)||0) : t; }, 0);
+  const total = state.stars.reduce(function(t,s){ return s.to===pid ? t + (Number(s.delta)||0) : t; }, 0);
+  return Math.round(total*100)/100;
 }
 function partnerUid(){
   const me = auth.currentUser.uid;
@@ -1302,9 +1303,13 @@ function partnerUid(){
   return Object.keys(names).find(function(k){ return k!==me; }) || null;
 }
 function parseAmount(v, max){
-  const n = Number(v);
-  return (Number.isInteger(n) && n>=1 && n<=max) ? n : null;
+  /* acepta coma o punto, hasta 2 decimales */
+  const t = String(v).trim().replace(',', '.');
+  if(!/^(\d+(\.\d{1,2})?|\.\d{1,2})$/.test(t)) return null;
+  const n = Number(t);
+  return (n>0 && n<=max) ? n : null;
 }
+function fmtStars(n){ return String(Number(n)||0).replace('.', ','); }
 function showStarError(msg){
   const box = document.getElementById('starError');
   if(!box) return;
@@ -1318,7 +1323,7 @@ function moveText(s){
   if(s.type==='redeem') return 'canje: '+esc(s.rewardName);
   return s.reason ? esc(s.reason) : (s.delta>0 ? 'sin motivo, porque sí' : 'sin motivo');
 }
-function moveAmount(s){ const d = Number(s.delta)||0; return (d>0?'+':'')+d+' ★'; }
+function moveAmount(s){ const d = Number(s.delta)||0; return (d>0?'+':'')+fmtStars(d)+' ★'; }
 
 function renderEstrellas(){
   const el = document.getElementById('tabContent');
@@ -1350,7 +1355,7 @@ function renderEstrellas(){
   html += '<div class="score-row">'+[me, other].filter(Boolean).map(function(pid){
     return '<div class="score" style="--author-color:'+authorColorVar(pid)+';">'+
       '<div class="eyebrow">'+esc(authorName(pid))+(pid===me?' (vos)':'')+'</div>'+
-      '<div class="num">'+starBalance(pid)+' <span>★</span></div></div>';
+      '<div class="num">'+fmtStars(starBalance(pid))+' <span>★</span></div></div>';
   }).join('')+'</div>';
 
   const last = state.stars[0];
@@ -1361,7 +1366,7 @@ function renderEstrellas(){
   if(other){
     html += '<div class="star-box">'+
       '<div class="row">'+
-        '<div class="field f-num"><label>Cuántas</label><input type="number" id="stAmount" min="1" max="100" step="1" value="1" inputmode="numeric"></div>'+
+        '<div class="field f-num"><label>Cuántas</label><input type="text" id="stAmount" value="1" inputmode="decimal" autocomplete="off"></div>'+
         '<div class="field f-txt"><label>Motivo (opcional)</label><input type="text" id="stReason" maxlength="140" placeholder="¿Qué hizo?"></div>'+
       '</div>'+
       '<div class="form-actions" style="flex-wrap:wrap;">'+
@@ -1389,7 +1394,7 @@ function renderEstrellas(){
   if(state.rewards.length){
     html += '<div class="list-stars">'+state.rewards.map(function(r){
       return '<div class="star-item"><div class="line">'+
-        '<div class="txt">'+esc(r.name)+'<span class="dt">'+Number(r.price)+' ★</span></div>'+
+        '<div class="txt">'+esc(r.name)+'<span class="dt">'+fmtStars(r.price)+' ★</span></div>'+
         '<button class="btn btn-small" data-redeem="'+r.id+'"'+(mine<r.price?' disabled':'')+'>Canjear</button>'+
         '<button class="icon-btn" data-redit="'+r.id+'" title="Editar">'+ICON.pencil+'</button>'+
         '<button class="icon-btn" data-rdel="'+r.id+'" title="Eliminar">'+ICON.x+'</button>'+
@@ -1403,7 +1408,7 @@ function renderEstrellas(){
     '<div class="add-form" id="formReward" hidden>'+
       '<div class="row">'+
         '<div class="field"><label>Premio</label><input type="text" id="rName" maxlength="80" placeholder="Un abrazo, un beso…"></div>'+
-        '<div class="field"><label>Precio en estrellas</label><input type="number" id="rPrice" min="1" max="9999" step="1" inputmode="numeric"></div>'+
+        '<div class="field"><label>Precio en estrellas</label><input type="text" id="rPrice" inputmode="decimal" autocomplete="off"></div>'+
       '</div>'+
       '<div class="form-actions"><button class="btn btn-small" id="saveReward">Guardar</button><button class="btn btn-ghost btn-small" id="cancelReward">Cancelar</button></div>'+
     '</div>';
@@ -1470,7 +1475,7 @@ function bindEstrellas(){
     editingReward = id;
     const f = document.getElementById('formReward');
     document.getElementById('rName').value = r.name;
-    document.getElementById('rPrice').value = r.price;
+    document.getElementById('rPrice').value = fmtStars(r.price);
     f.hidden = false;
     f.scrollIntoView({block:'center'});
   });
@@ -1487,8 +1492,8 @@ function bindEstrellas(){
 async function moveStars(sign){
   const other = partnerUid();
   if(!other) return;
-  const amount = parseAmount(document.getElementById('stAmount').value, 100);
-  if(!amount){ showStarError('Poné un número entero entre 1 y 100.'); return; }
+  const amount = parseAmount(document.getElementById('stAmount').value, 1000);
+  if(!amount){ showStarError('Poné un número mayor que 0 y hasta 1000 (por ejemplo 0,5).'); return; }
   const reason = document.getElementById('stReason').value.trim();
   document.getElementById('stReason').value = '';
   document.getElementById('stAmount').value = '1';
@@ -1500,7 +1505,7 @@ async function redeemReward(id){
   const r = state.rewards.find(function(x){ return x.id===id; });
   const me = auth.currentUser.uid;
   if(!r || starBalance(me) < r.price) return;
-  if(!window.confirm('¿Canjear "'+r.name+'" por '+r.price+' estrellas?')) return;
+  if(!window.confirm('¿Canjear "'+r.name+'" por '+fmtStars(r.price)+' estrellas?')) return;
   if(starBalance(me) < r.price) return;
   const ok = await fAdd('stars', uid(), { type:'redeem', from:me, to:me, delta:-r.price, rewardName:r.name, done:false, createdAt:Date.now() });
   if(!ok) showStarError(SAVE_FAIL);
@@ -1509,7 +1514,7 @@ async function redeemReward(id){
 async function saveReward(){
   const name = document.getElementById('rName').value.trim();
   const price = parseAmount(document.getElementById('rPrice').value, 9999);
-  if(!name || !price){ showStarError('Completá el nombre del premio y un precio entero (de 1 a 9999).'); return; }
+  if(!name || !price){ showStarError('Completá el nombre del premio y un precio mayor que 0 y hasta 9999 (por ejemplo 0,5).'); return; }
   const id = editingReward;
   editingReward = null;
   document.getElementById('formReward').hidden = true;
